@@ -24,6 +24,7 @@ module Log = (val Logs.src_log src : Logs.LOG)
  *)
 
 type state = Open | Sent_close
+type stream = Stdout | Stderr
 
 type channel_end = {
   id       : int;
@@ -35,7 +36,7 @@ type channel = {
   us    : channel_end;
   them  : channel_end;
   state : state;
-  tosend: string;
+  tosend: (stream * string) list;
 }
 
 let compare a b =
@@ -59,7 +60,8 @@ let make_end id win max_pkt =
   in
   Ok { id; win; max_pkt }
 
-let make ~us ~them = { us; them; state = Open; tosend = "" }
+let make ~us ~them =
+  { us; them; state = Open; tosend = [] }
 
 let maybe_split off data =
   if off < String.length data then
@@ -96,51 +98,46 @@ let input_packet t data =
   let t, adjust = replenish { t with us = { t.us with win = t.us.win - len } } in
   Ok (t, data, adjust)
 
-let output_data ~flush t data =
-  let fragment data =
-    let rec go off =
-      if String.length data - off > t.them.max_pkt then
-        let frag = String.sub data off t.them.max_pkt in
-        Ssh.Msg_channel_data (t.them.id, frag) :: go (off + t.them.max_pkt)
-      else
-        let frag = String.sub data off (String.length data - off) in
-        [ Ssh.Msg_channel_data (t.them.id, frag) ]
-    in
-    go 0
-  in
-  let tosend =
-    if String.length t.tosend > 0 then
-      t.tosend ^ data
-    else
-      data
-  in
-  let len = min (String.length tosend) t.them.win in
-  let data, tosend =
-    if flush then
-      tosend, ""
-    else if len > 0 then
-      let data, left = maybe_split len tosend in
-      data, String.sub tosend len left
-    else
-      "", tosend
-  in
-  let win = t.them.win - len in
-  let* () = guard (win >= 0) "window underflow" in
-  let t = { t with tosend; them = { t.them with win } } in
-  let out = if data = "" then [] else fragment data in
-  Ok (t, out)
+let pending t =
+  let fn acc (_, data) = acc + String.length data in
+  List.fold_left fn 0 t.tosend
 
-let flush t =
-  let data = t.tosend in
-  let t = { t with tosend = "" } in
-  output_data ~flush:true t data
+let fragment ~stream t data =
+  let msg off len =
+    let sub = String.sub data off len in
+    match stream with
+    | Stdout -> Ssh.Msg_channel_data (t.them.id, sub)
+    | Stderr -> Ssh.Msg_channel_extended_data (t.them.id, 1, sub) in
+  let rec go acc off =
+    let rem = String.length data - off in
+    if rem > t.them.max_pkt
+    then go (msg off t.them.max_pkt :: acc) (off + t.them.max_pkt)
+    else List.rev (msg off rem :: acc) in
+  go [] 0
+
+let output_data ~flush ?(stream= Stdout) t data =
+  let rec go win acc = function
+    | (stream, data) :: rem when flush || win >= String.length data ->
+      let win = max 0 (win - String.length data) in
+      go win (fragment ~stream t data :: acc) rem
+    | (stream, data) :: rem when win > 0 ->
+      let left = String.length data - win in
+      let tosend = (stream, String.sub data win left) :: rem in
+      0, fragment ~stream t (String.sub data 0 win) :: acc, tosend
+    | tosend -> win, acc, tosend in
+  let tosend = match data with
+    | "" -> t.tosend
+    | data -> t.tosend @ [ stream, data ] in
+  let win, frags, tosend = go t.them.win [] tosend in
+  let t = { t with tosend; them = { t.them with win } } in
+  Ok (t, List.concat (List.rev frags))
+
+let flush t = output_data ~flush:true t ""
 
 let adjust_window t len =
   let win = t.them.win + len in
   let* () = guard (win >= 0 && win <= Ssh.max_win) "window overflow" in
-  let data = t.tosend in
-  let t = { t with tosend = ""; them = { t.them with win } } in
-  output_data ~flush:false t data
+  output_data ~flush:false { t with them= { t.them with win } } ""
 
 (*
  * Channel database

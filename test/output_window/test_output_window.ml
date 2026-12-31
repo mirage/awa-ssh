@@ -16,13 +16,13 @@ let () =
   let c, out = Result.get_ok (Channel.output_data ~flush:false c (String.make 200 'x')) in
   assert (sent out = 50);
   assert (c.Channel.them.Channel.win = 0);
-  assert (String.length c.Channel.tosend = 150);
+  assert (Channel.pending c = 150);
   let c, out = Result.get_ok (Channel.adjust_window c 100) in
   assert (sent out = 100);
   assert (c.Channel.them.Channel.win = 0);
-  assert (String.length c.Channel.tosend = 50);
+  assert (Channel.pending c = 50);
   (* and the remainder once it is paid for *)
   let c, out = Result.get_ok (Channel.adjust_window c 50) in
   assert (sent out = 50);
   assert (c.Channel.them.Channel.win = 0);
-  assert (String.length c.Channel.tosend = 0)
+  assert (Channel.pending c = 0)
