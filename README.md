@@ -1,11 +1,11 @@
 ### Awá SSH library.
 
-[awa-ssh](http://www.github.com/haesbaert/awa-ssh) is an
-_ISC-licensed_ SSH library implementation in ocaml.
+[awa-ssh](http://www.github.com/mirage/awa-ssh) is an
+_ISC-licensed_ SSH library implementation in OCaml.
 
 The main goal is to provide a purely functional SSH implementation for embedding
 in unikernels. This will allow us to have control SSH interfaces in
-[mirage](https://mirage.io).
+[mirage](https://mirageos.org).
 
 This is a work in progress software.
 
