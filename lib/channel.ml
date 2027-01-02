@@ -99,8 +99,7 @@ let input_packet t data =
   Ok (t, data, adjust)
 
 let pending t =
-  let fn acc (_, data) = acc + String.length data in
-  List.fold_left fn 0 t.tosend
+  List.fold_left (fun acc (_, data) -> acc + String.length data) 0 t.tosend
 
 let fragment ~stream t data =
   let msg off len =
@@ -124,10 +123,12 @@ let output_data ~flush ?(stream= Stdout) t data =
       let left = String.length data - win in
       let tosend = (stream, String.sub data win left) :: rem in
       0, fragment ~stream t (String.sub data 0 win) :: acc, tosend
-    | tosend -> win, acc, tosend in
+    | tosend -> win, acc, tosend
+  in
   let tosend = match data with
     | "" -> t.tosend
-    | data -> t.tosend @ [ stream, data ] in
+    | data -> t.tosend @ [ stream, data ]
+  in
   let win, frags, tosend = go t.them.win [] tosend in
   let t = { t with tosend; them = { t.them with win } } in
   Ok (t, List.concat (List.rev frags))
@@ -137,7 +138,7 @@ let flush t = output_data ~flush:true t ""
 let adjust_window t len =
   let win = t.them.win + len in
   let* () = guard (win >= 0 && win <= Ssh.max_win) "window overflow" in
-  output_data ~flush:false { t with them= { t.them with win } } ""
+  output_data ~flush:false { t with them = { t.them with win } } ""
 
 (*
  * Channel database
