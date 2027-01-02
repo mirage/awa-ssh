@@ -546,14 +546,14 @@ let t_channel_output () =
   let dwin' = String.sub d 0 (String.length d - 1) in
   assert (String.equal rebuild' dwin');
   (* Now check if the byte outside of the window is there, and makes sense *)
-  assert (String.length c'.Channel.tosend = 1);
+  assert (Channel.pending c' = 1);
   assert (Channel.(c'.them.win) = 0);
   let d'' = String.sub d (String.length d - 1) 1 in
-  assert (String.equal d'' Channel.(c'.tosend));
+  assert ([ Channel.Stdout, d'' ] =  Channel.(c'.tosend));
   (* Case 4: Widen the window, see if we get our byte back *)
   let* c'', msgs' = Channel.adjust_window c' 100 in
   assert ((List.length msgs') = 1);
-  assert (String.length c''.Channel.tosend = 0);
+  assert (Channel.pending c'' = 0);
   assert (Channel.(c''.them.win) = 99);
   test_ok
 
