@@ -1,3 +1,13 @@
+## v0.7.1 (2027-02-01)
+
+* handle: debug, ignore, unimplemented, disconnect (#101 @sgouliarmis)
+* treat a channel data overrun as a protocol error (#102 @sgouliarmis)
+* spend only the credit a window adjust grants (#103 @sgouliarmis)
+* answer unrecognised messages with unimplemented (#104 @sgouliarmis)
+* client: handle rekey (#105 @sgouliarmis)
+* allow to write on stderr (#106 @dinosaure)
+* add AI policy, update README (@hannesm)
+
 ## v0.7.0 (2026-10-06)
 
 * ensure max_pkt > 0, win >= 0 (#97 @hannesm)
